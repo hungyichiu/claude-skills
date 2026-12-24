@@ -66,7 +66,7 @@ python3 scripts/render.py spec.json checks/ --stills 2.5,6,10.5,14 --scale 0.6
 python3 scripts/build.py spec.json out/
 ```
 
-用 Artifact 工具發佈：`file_path` 是 `out/index.html`，`files` 是 `{"spec.json": "out/spec.json"}`，`capabilities` 是 `{"artifact": {}}`，`icon` 用 `film`。
+用 Artifact 工具把 `out/index.html` 和 `out/spec.json`（頁面裡的檔名是 `spec.json`）發佈成同一個頁面，並開啟讓頁面把修改存回自己的能力（下面的「儲存」要靠它），圖示用影片。參數照當下的工具說明。
 
 頁面上使用者可以：
 
@@ -81,9 +81,9 @@ python3 scripts/build.py spec.json out/
 
 ### 5. 用講的改
 
-1. 頁面可能已經被使用者改過並儲存，所以先讀最新版：Artifact 工具 `action: "read"`、`url` 是那個頁面、`path: "spec.json"`，用它存下來的檔案改。
+1. 頁面可能已經被使用者改過並儲存，所以先讀最新版：用 Artifact 工具讀那個頁面的 `spec.json`，存下來再改。
 2. 只改被要求的欄位（「第二幕慢一點」就加長那一幕的 `duration`、把元素的 `in.start` 往後推），不要順手重排其他東西。
-3. 重新 build，發佈到同一個頁面：同一個對話用同一個 `file_path`；不同對話傳 `url`。
+3. 重新 build，發佈到同一個頁面，更新原本那一頁，不要另開新的。
 
 ### 6. 匯出 MP4、GIF
 
