@@ -4,7 +4,8 @@
 Usage:
     python3 render.py spec.json out.mp4 [--scale 1.5] [--fps 30]
     python3 render.py spec.json out.gif [--scale 0.6] [--fps 15]
-    python3 render.py spec.json frames_dir --stills 0.5,3.2,7   # PNG stills at those seconds
+    python3 render.py spec.json frames_dir --stills auto        # one still per scene + sheet.png
+    python3 render.py spec.json frames_dir --stills 0.5,3.2,7   # stills at those seconds + sheet.png
 
 The spec may also be an index.html built by build.py (its embedded spec is used).
 Needs: playwright (python) with a Chromium install, and ffmpeg.
@@ -21,6 +22,50 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import build_html  # noqa: E402
+from check import in_end  # noqa: E402
+
+
+def auto_times(spec):
+    """Per scene: the moment every element has fully entered (same rule as the editor's
+    first full frame), before anything leaves; never in the last 0.2s of the scene."""
+    out, t0 = [], 0.0
+    for i, sc in enumerate(spec.get("scenes") or [], 1):
+        dur = float(sc.get("duration", 4))
+        els = sc.get("elements") or []
+        ready = max([in_end(e) for e in els] + [0.0]) + 0.1
+        outs = [float(e["out"]["start"]) for e in els
+                if e.get("out") and e["out"].get("effect", "none") != "none" and "start" in e["out"]]
+        t = min([ready] + [o - 0.05 for o in outs if o > 0.1])
+        t = max(0.05, min(t, dur - 0.2))
+        out.append((t0 + t, f"{i} {sc.get('name', '')}"))
+        t0 += dur
+    return out
+
+
+def contact_sheet(paths, labels, dest):
+    from PIL import Image, ImageDraw, ImageFont
+    ims = [Image.open(p).convert("RGB") for p in paths]
+    w, h = ims[0].size
+    cols = 2 if w >= h else 4
+    cols = min(cols, len(ims))
+    rows = -(-len(ims) // cols)
+    bar, gap = 34, 8
+    sheet = Image.new("RGB", (cols * w + (cols + 1) * gap, rows * (h + bar) + (rows + 1) * gap), "#3a3a3a")
+    font = None
+    for f in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+              "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"):
+        try:
+            font = ImageFont.truetype(f, 20)
+            break
+        except OSError:
+            pass
+    d = ImageDraw.Draw(sheet)
+    for k, (im, lab) in enumerate(zip(ims, labels)):
+        x = gap + (k % cols) * (w + gap)
+        y = gap + (k // cols) * (h + bar + gap)
+        d.text((x + 6, y + 5), lab, fill="#ffffff", font=font)
+        sheet.paste(im, (x, y + bar))
+    sheet.save(dest)
 
 
 def load_spec(path: Path) -> dict:
@@ -39,7 +84,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--scale", type=float, default=1.5, help="pixel scale (1.5 on 1280x720 = 1920x1080)")
     ap.add_argument("--fps", type=int, default=None)
-    ap.add_argument("--stills", default=None, help="comma separated seconds; writes PNGs into OUT dir")
+    ap.add_argument("--stills", default=None, help="'auto' (one per scene) or comma separated seconds; writes PNGs + sheet.png into OUT dir")
     a = ap.parse_args()
 
     from playwright.sync_api import sync_playwright
@@ -75,11 +120,20 @@ def main():
 
             if a.stills:
                 out.mkdir(parents=True, exist_ok=True)
-                for t in [float(x) for x in a.stills.split(",") if x.strip()]:
+                if a.stills.strip() == "auto":
+                    shots = auto_times(spec)
+                else:
+                    shots = [(float(x), "") for x in a.stills.split(",") if x.strip()]
+                paths, labels = [], []
+                for t, lab in shots:
                     pg.evaluate(f"window.__motion.seek({t})")
-                    pg.screenshot(path=str(out / f"still_{t:06.2f}.png"), clip=clip)
+                    p = out / f"still_{t:06.2f}.png"
+                    pg.screenshot(path=str(p), clip=clip)
+                    paths.append(p)
+                    labels.append(f"{lab}  {t:.1f}s".strip())
                 browser.close()
-                print(f"stills written to {out}")
+                contact_sheet(paths, labels, out / "sheet.png")
+                print(f"{len(paths)} stills + sheet.png written to {out}")
                 return
 
             n = max(1, round(dur * fps))
