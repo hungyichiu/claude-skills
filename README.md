@@ -84,6 +84,8 @@ Output: the GIF below (640×360, 12 fps, about 230 KB); the spec is [`motion-stu
 | `assets/engine.html` | 播放器＋編輯器 / Player and editor |
 | `scripts/build.py` | 分鏡 → 可發佈頁面 / Spec → publishable page |
 | `scripts/render.py` | 分鏡 → MP4、GIF、靜態圖 / Spec → MP4, GIF, stills |
+| `scripts/check.py` | 檢查分鏡規則（build 時自動跑）/ Lint the spec against storyboard rules (runs on build) |
+| `scripts/img2uri.py` | 圖片縮圖轉 data URI 放進分鏡 / Resize an image and embed it in the spec as a data URI |
 | `templates/` | 說明動畫、動態圖表、直式步驟導覽範本 / Explainer, chart, vertical walkthrough |
 | `references/spec-format.md` | 分鏡格式 / Spec format |
 

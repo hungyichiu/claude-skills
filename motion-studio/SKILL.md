@@ -1,6 +1,6 @@
 ---
-name: motion-studio
-description: 把報告、數據、圖片做成短動畫（說明動畫、動態圖表、步驟導覽、社群短片），發佈成可播放、可在畫面上直接編輯的頁面（拖拉位置與大小、時間軸改秒數與出場時間、換色、改字改數字），並匯出 MP4 或 GIF。觸發：做動畫、做成影片、動起來、motion、/motion、動態圖表、explainer、片頭、教學短片、匯出 MP4、轉成 GIF。帳號沒有 Motion 這個 Artifact 類型時用這個 skill；有 Motion 類型而使用者沒有指名這個 skill，就用 Motion 類型。要 3D、運鏡、更精緻的個人品牌短片，改用 remotion-studio。
+name: "motion-studio"
+description: "把報告、Excel／CSV 表格、數據、圖片做成短動畫（說明動畫、動態圖表、步驟導覽、社群短片），發佈成可播放、可在畫面上直接編輯的頁面（拖拉位置與大小、時間軸改秒數與出場時間、換色、改字改數字），並匯出 MP4 或 GIF。觸發：做動畫、做成影片、動起來、motion、/motion、動態圖表、這份 Excel 做成動畫、把表格做成影片、explainer、片頭、教學短片、匯出 MP4、轉成 GIF。帳號沒有 Motion 這個 Artifact 類型時用這個 skill；有 Motion 類型而使用者沒有指名這個 skill，就用 Motion 類型。要 3D、運鏡、更精緻的個人品牌短片，改用 remotion-studio。"
 ---
 
 # Motion Studio
@@ -19,8 +19,10 @@ description: 把報告、數據、圖片做成短動畫（說明動畫、動態�
 | 路徑 | 用途 |
 |---|---|
 | `assets/engine.html` | 播放器＋編輯器（不要手改內容，改分鏡就好） |
+| `scripts/check.py` | 檢查分鏡有沒有違反下面的分鏡規則（build 時也會自動跑） |
 | `scripts/build.py` | 分鏡 → 發佈用的 index.html 與 spec.json |
-| `scripts/render.py` | 分鏡 → MP4、GIF、靜態檢查圖 |
+| `scripts/render.py` | 分鏡 → MP4、GIF、靜態檢查圖（含合成總覽圖） |
+| `scripts/img2uri.py` | 圖片縮圖、轉 data URI，可直接寫進分鏡的 image 元素 |
 | `templates/` | 三個範本：說明動畫、動態圖表、直式步驟導覽 |
 | `references/spec-format.md` | 分鏡格式完整說明，寫分鏡前先讀 |
 
@@ -32,6 +34,18 @@ description: 把報告、數據、圖片做成短動畫（說明動畫、動態�
 2. 大概多長（預設 15～30 秒）。
 3. 畫面比例：沒講就依播放地點推：簡報用 16:9，社群直式用 9:16，貼文用 4:5 或 1:1。
 4. 素材：使用者附了報告、數據、圖片就從裡面取，不要自己編數字。
+	1. Excel、CSV：用 pandas 讀（`pd.read_excel`、`pd.read_csv`），把要用的值填進 `bars`、`line` 的 `data` 或 `counter` 的 `to`。數字照表上的，不要四捨五入成別的值；要換單位（元→百萬）就在標題或 `unit` 寫清楚。
+	2. 表很大時不要整張搬進畫面：先問重點是哪幾欄、哪幾列，或先列出兩三個值得做成一幕的結論讓使用者選。
+	3. 數字是複製進分鏡的，不會跟 Excel 連動；Excel 改了就重給檔案，或直接說要改哪個數字。
+5. 要放進簡報、給客戶或主管會議播放，而且環境裡有 `clean-deck-style` 這支 skill 時，多問一句：「要套用 clean-deck-style 簡報風格嗎？」
+	1. 要：色票改用 `clean-deck-style` 的黑、白、灰加一個強調色；每幕標題照它的兩行寫法（章節名＋結論）；前後對比的幕把舊做法整塊灰色弱化，時程的幕用箭頭色塊串接。動畫本身的節奏和效果規則照下面的分鏡規則。
+	2. 不要：照原本的色票規則。
+	3. 社群短片、個人用的動畫不問；環境裡沒有 `clean-deck-style` 時也不問，照原本的色票規則。
+6. 寫分鏡前，先用一句話講這支片的動態構想，使用者說好才寫。
+	1. 例：「營收數字用 count 跳動當主角，其餘元素一律由下滑入，全片只用 fade 轉場。」
+	2. 自我檢查：這句話如果只看題目類別就寫得出來（「做個專業的說明動畫」），就是套預設、不是決定，改成這支片自己的內容（哪個數字、哪個對比當主角）。
+	3. 使用者一開始就把效果講清楚了，或只是改既有頁面，就不用這步。
+	4. 為什麼：AI 動畫常見的問題是每個元素都一樣淡入淡出，根源是沒先決定主角和節奏。做法借自 genjutsu（2026-12-20 評估）。
 
 ### 2. 寫分鏡
 
@@ -48,23 +62,48 @@ description: 把報告、數據、圖片做成短動畫（說明動畫、動態�
 	5. 留邊：16:9 離邊至少 60px；9:16 上下各留 120px 給社群平台的介面。
 	6. 字級下限（以 1280 寬或 720 寬為準）：內文 32px、標籤 20px。
 	7. 色票 4～6 色，元素用色票名稱引用。深色背景上每個元素都要有顏色，對比要夠。
-	8. 使用者的截圖放 `image` 的 `src`（data URI）。大圖先用 PIL 縮到長邊 1600px、存成 JPEG 品質 85 再轉 data URI。
+	8. 使用者的截圖放 `image` 的 `src`（data URI），用 `img2uri.py` 放：長邊縮到 1600px、存成 JPEG 品質 85，透明的地方補成背景色。
+	9. 緩動：
+		1. 進場用減速（`ease` 預設 `outCubic`），退場用加速；`out` 不寫 `ease` 時引擎預設就是 `inCubic`（engine.html 的 `outProgress`），不要把退場改成 `outCubic`。
+		2. 退場比進場短，`out.dur` 約為 `in.dur` 的 2/3（進場 0.6 秒，退場 0.4 秒）。
+		3. 主角元素（這一幕要人記住的數字、圖、結論）不要只用 `fade`，改用 `slideUp`、`scale`、`pop` 這類帶位移或縮放的效果；`fade` 留給陪襯元素和轉場。
+		4. 為什麼：只有透明度變化，眼睛抓不到哪個是重點，看起來也像 AI 預設。規則借自 LottieFiles motion-design-skill（2026-12-20 評估）；它的毫秒表是網頁按鈕用的，這裡每幕秒數照第 2 條。
+
+```bash
+python3 scripts/img2uri.py 截圖.png --into spec.json --scene 2 --element 3   # 第幾幕、第幾個元素，從 1 算
+python3 scripts/img2uri.py 截圖.png --into spec.json --name 步驟1截圖         # 或用元素的 name
+```
+
+	1. 截圖上的小字糊掉時加 `--png`（較清楚，檔案較大）。
+	2. 分鏡超過 8MB 會提醒，頁面載入會變慢，比較大的圖改用 `--max 1200` 重做。
 
 ### 3. 自己先看一次
 
-每幕挑主角都出來之後的時間點出靜態圖，合成一張看：
+1. 先跑規則檢查：
 
 ```bash
-python3 scripts/render.py spec.json checks/ --stills 2.5,6,10.5,14 --scale 0.6
+python3 scripts/check.py spec.json
 ```
 
-檢查文字有沒有超出框、有沒有重疊、深淺對比、留邊。改一輪就好，不要反覆截圖。
+	1. 「錯誤」一定要修：效果或轉場名稱打錯、色票名稱不存在、超出畫面、字小於標籤下限、元素進場晚於幕長。這些在頁面上不會報錯，只會默默顯示不對。
+	2. 「提醒」是經驗規則：離邊太近、字讀不完、搶眼效果混用、框重疊、轉場超過兩種。逐條看，該修就修；確定是故意的（例如左右對比兩個數字都要跳動）可以留著。
+	3. 字級和留邊的下限以 720 為基準，1:1、4:5（1080 寬）自動放大 1.5 倍。閱讀量用每秒 5 字＋1.5 秒算整幕的字，是寬鬆的下限。
+
+2. 再出靜態圖。`--stills auto` 每幕取一格（該幕所有元素都進場完、還沒退場的時間點），合成 `sheet.png`，每格標幕名和秒數：
+
+```bash
+python3 scripts/render.py spec.json checks/ --stills auto --scale 0.6
+```
+
+用 Read 看 `checks/sheet.png`，檢查文字有沒有超出框、有沒有重疊、深淺對比。要看特定時間點就改成 `--stills 2.5,7`，一樣會合成 sheet.png。改一輪就好，不要反覆截圖。
 
 ### 4. 發佈成可編輯的頁面
 
 ```bash
 python3 scripts/build.py spec.json out/
 ```
+
+build 會先跑一次檢查：有「錯誤」就不 build；確定要照原樣做才加 `--force`。
 
 用 Artifact 工具把 `out/index.html` 和 `out/spec.json`（頁面裡的檔名是 `spec.json`）發佈成同一個頁面，並開啟讓頁面把修改存回自己的能力（下面的「儲存」要靠它），圖示用影片。參數照當下的工具說明。
 
@@ -109,3 +148,5 @@ python3 scripts/render.py spec.json 影片名稱.gif --scale 0.6 --fps 15
 4. 匯出時連不到 Google Fonts，會改用系統的 Noto Sans CJK TC，和頁面上的 Noto Sans TC 是同一個字族。
 5. 在本機直接開 index.html 時，主控台會出現讀不到 spec.json 的錯誤，正常；頁面會改用內嵌的分鏡。
 6. 動畫是逐格跳到指定時間截圖，影片節奏不受電腦快慢影響。
+7. 2026-10-17 實測：`--stills auto` 4 幕約 1.5 秒；15 秒 9:16 原尺寸 MP4 約 25 秒。三個範本的版面、轉場、效果都符合分鏡規則；check.py 只剩字量的提醒，因為範本文字是示意，換成真正內容後會重算。
+8. 2026-10-19 修正：選取框和右下角的縮放把手原本被畫面蓋住，看不到，也拖不到（拖下去會改成移動底下的元素）。`engine.html` 的 `.selbox` 加了 `z-index:10`，實測選取框出現、拖把手可以改大小。
