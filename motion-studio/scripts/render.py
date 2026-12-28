@@ -42,9 +42,30 @@ def auto_times(spec):
     return out
 
 
+# 9:16 社群短片（Reels、Shorts）會被平台介面蓋住的區域，占畫面的比例。
+# 綜合 Meta 9:16 安全區比例（上 14%、下 35%、左右 6%）與 Shorts 右側按鈕列，取保守值。
+SAFE_9x16 = {"top": 0.15, "bottom": 0.35, "left": 0.06, "right": 0.15}
+
+
+def mark_safe_zone(im):
+    """直式（高寬比 ≥ 1.7）的檢查圖：安全區外蓋一層半透明紅色，安全區畫白框。只標在檢查圖上，不進影片。"""
+    from PIL import Image, ImageDraw
+    w, h = im.size
+    if h / w < 1.7:
+        return im
+    z = SAFE_9x16
+    x0, y0 = round(w * z["left"]), round(h * z["top"])
+    x1, y1 = round(w * (1 - z["right"])), round(h * (1 - z["bottom"]))
+    tint = Image.new("RGBA", (w, h), (220, 40, 40, 90))
+    ImageDraw.Draw(tint).rectangle([x0, y0, x1, y1], fill=(0, 0, 0, 0))
+    out = Image.alpha_composite(im.convert("RGBA"), tint)
+    ImageDraw.Draw(out).rectangle([x0, y0, x1, y1], outline=(255, 255, 255, 230), width=max(2, w // 360))
+    return out.convert("RGB")
+
+
 def contact_sheet(paths, labels, dest):
     from PIL import Image, ImageDraw, ImageFont
-    ims = [Image.open(p).convert("RGB") for p in paths]
+    ims = [mark_safe_zone(Image.open(p).convert("RGB")) for p in paths]
     w, h = ims[0].size
     cols = 2 if w >= h else 4
     cols = min(cols, len(ims))
